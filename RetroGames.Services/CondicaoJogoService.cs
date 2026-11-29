@@ -1,19 +1,21 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using RetroGames.Model.Model;
-using RetroGames.Repository;
+using RetroGames.Repository.Interfaces;
 
 namespace RetroGames.Services;
 
 public class CondicaoJogoService : ICondicaoJogoService
 {
-    private readonly IRepositorySet _repositorio;
+    private readonly IRepositorySet _repository;
 
-    public CondicaoJogoService(IRepositorySet repositorio)
+    public CondicaoJogoService(IRepositorySet repository)
     {
-        _repositorio = repositorio;
+        _repository = repository;
     }
 
-    public Task<List<CondicaoJogo>> ListarAsync()
+    public async Task<IEnumerable<CondicaoJogo>> ListarAsync()
     {
-        return _repositorio.CondicaoJogo.ListarAsync();
+        return await _repository.CondicaoJogo.ListarAsync();
     }
 }

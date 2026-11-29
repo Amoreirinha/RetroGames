@@ -1,13 +1,8 @@
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using MySqlConnector;
 using RetroGames.Model.Model;
+using RetroGames.Repository.Interfaces;
 
 namespace RetroGames.Repository;
-
-public interface ICondicaoJogoRepository
-{
-    Task<List<CondicaoJogo>> ListarAsync();
-}
 
 public class CondicaoJogoRepository : RepositoryBase, ICondicaoJogoRepository
 {
@@ -17,17 +12,18 @@ public class CondicaoJogoRepository : RepositoryBase, ICondicaoJogoRepository
     {
         var lista = new List<CondicaoJogo>();
         await using var conexao = await AbrirConexaoAsync();
-        await using var cmd = CriarComando("SELECT co_seq_condicao_jogo, ds_condicao_jogo FROM tb_condicao_jogo;", conexao);
-        await using var dr = await cmd.ExecuteReaderAsync();
+        await using var comando = CriarComando(conexao, "SELECT co_condicao_jogo, ds_condicao_jogo FROM tb_condicao_jogo ORDER BY ds_condicao_jogo");
+        await using var leitor = await comando.ExecuteReaderAsync();
 
-        while (await dr.ReadAsync())
+        while (await leitor.ReadAsync())
         {
-            lista.Add(new CondicaoJogo
-            {
-                Id = dr.GetInt32("co_seq_condicao_jogo"),
-                Descricao = dr.GetString("ds_condicao_jogo")
+            lista.Add(new CondicaoJogo 
+            { 
+                Id = leitor.GetInt32("co_condicao_jogo"), 
+                Descricao = leitor.GetString("ds_condicao_jogo") 
             });
         }
+
         return lista;
     }
 }

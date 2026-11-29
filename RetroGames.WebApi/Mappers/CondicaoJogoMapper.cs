@@ -10,7 +10,8 @@ public static class CondicaoJogoMapper
         return new ListarCondicaoJogoResponseApiModel
         {
             Id = condicao.Id,
-            Descricao = condicao.Descricao
+            Descricao = condicao.Descricao 
+            
         };
     }
 }

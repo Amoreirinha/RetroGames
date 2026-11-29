@@ -1,10 +1,10 @@
+using System.Net;
 using Microsoft.AspNetCore.Diagnostics;
 using RetroGames.Services;
 using RetroGames.WebApi.ApiModels;
 
 namespace RetroGames.WebApi.Middlewares;
 
-/// <summary>Único ponto que transforma exceções não tratadas em resposta HTTP com o envelope de erro.</summary>
 public class GlobalExceptionHandler : IExceptionHandler
 {
     private readonly ILogger<GlobalExceptionHandler> _logger;
@@ -14,37 +14,31 @@ public class GlobalExceptionHandler : IExceptionHandler
         _logger = logger;
     }
 
-    public async ValueTask<bool> TryHandleAsync(
-        HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
+    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        int status;
-        RetroGamesResponseApiModel resposta;
-
-        if (exception is BusinessRuleException regra)
+        if (exception is BusinessRuleException businessRuleException)
         {
-            status = (int)regra.Erro.Status;
-            resposta = new RetroGamesResponseApiModel
-            {
-                ResponseCode = regra.Erro.Code,
-                ErrorMessage = regra.Message
-            };
-        }
-        else
-        {
-            // O erro completo vai só para o log; o cliente recebe uma mensagem genérica.
-            _logger.LogError(exception, "Erro inesperado em {Metodo} {Caminho}",
-                httpContext.Request.Method, httpContext.Request.Path);
-
-            status = StatusCodes.Status500InternalServerError;
-            resposta = new RetroGamesResponseApiModel
-            {
-                ResponseCode = ResponseCodes.ERRO,
-                ErrorMessage = "Ocorreu um erro inesperado. Tente novamente mais tarde."
-            };
+            // Erro de negócio: usa o status e o código do catálogo BusinessErrors
+            var erro = businessRuleException.Erro;
+            
+            httpContext.Response.StatusCode = (int)erro.Status;
+            httpContext.Response.ContentType = "application/json";
+            
+            var response = new RetroGamesResponseApiModel(erro.Code, exception.Message);
+            await httpContext.Response.WriteAsJsonAsync(response, cancellationToken);
+            
+            return true;
         }
 
-        httpContext.Response.StatusCode = status;
-        await httpContext.Response.WriteAsJsonAsync(resposta, cancellationToken);
+        // Qualquer outra exceção: 500 genérico e loga o erro completo
+        _logger.LogError(exception, "Ocorreu um erro inesperado.");
+        
+        httpContext.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
+        httpContext.Response.ContentType = "application/json";
+        
+        var erroGenerico = new RetroGamesResponseApiModel(ResponseCodes.ERRO.Code, ResponseCodes.ERRO.DefaultMessage);
+        await httpContext.Response.WriteAsJsonAsync(erroGenerico, cancellationToken);
+
         return true;
     }
 }

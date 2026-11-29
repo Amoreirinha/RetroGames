@@ -1,14 +1,27 @@
 namespace RetroGames.WebApi.ApiModels;
 
-/// <summary>Envelope de toda resposta da API.</summary>
 public class RetroGamesResponseApiModel
 {
-    public int ResponseCode { get; set; } = ResponseCodes.SUCESSO;
+    public int ResponseCode { get; set; }
     public string? ErrorMessage { get; set; }
+
+    public RetroGamesResponseApiModel(int responseCode, string? errorMessage = null)
+    {
+        ResponseCode = responseCode;
+        ErrorMessage = errorMessage;
+    }
 }
 
-/// <summary>Envelope com dados.</summary>
 public class RetroGamesResponseApiModel<T> : RetroGamesResponseApiModel
 {
     public T? Data { get; set; }
+
+    public RetroGamesResponseApiModel(T data) : base(ResponseCodes.SUCESSO.Code)
+    {
+        Data = data;
+    }
+    
+    public RetroGamesResponseApiModel(int responseCode, string errorMessage) : base(responseCode, errorMessage)
+    {
+    }
 }

@@ -1,10 +1,24 @@
-import axios from 'axios'
+import axios from 'axios';
 
-// A única instância do Axios do projeto. Nenhum componente importa o Axios diretamente.
-// withCredentials: o cookie de sessão vai junto em toda requisição.
 const api = axios.create({
   baseURL: '/api',
   withCredentials: true,
-})
+});
 
-export default api
+// Interceptor de resposta
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    // Se o erro for 401 (Não autorizado) e não for nas rotas de login/eu
+    if (error.response?.status === 401) {
+      const url = error.config.url;
+      if (!url.includes('/Autenticacao/login') && !url.includes('/Autenticacao/eu')) {
+        // Dispara um evento para o Provider limpar a sessão
+        window.dispatchEvent(new Event('sessao:expirada'));
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
+export default api;

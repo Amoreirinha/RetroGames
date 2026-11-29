@@ -1,13 +1,8 @@
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using MySqlConnector;
 using RetroGames.Model.Model;
+using RetroGames.Repository.Interfaces;
 
 namespace RetroGames.Repository;
-
-public interface IGeneroRepository
-{
-    Task<List<Genero>> ListarAsync();
-}
 
 public class GeneroRepository : RepositoryBase, IGeneroRepository
 {
@@ -17,17 +12,18 @@ public class GeneroRepository : RepositoryBase, IGeneroRepository
     {
         var lista = new List<Genero>();
         await using var conexao = await AbrirConexaoAsync();
-        await using var cmd = CriarComando("SELECT co_seq_genero, no_genero FROM tb_genero ORDER BY no_genero;", conexao);
-        await using var dr = await cmd.ExecuteReaderAsync();
+        await using var comando = CriarComando(conexao, "SELECT co_seq_genero, no_genero FROM tb_genero ORDER BY no_genero");
+        await using var leitor = await comando.ExecuteReaderAsync();
 
-        while (await dr.ReadAsync())
+        while (await leitor.ReadAsync())
         {
-            lista.Add(new Genero
-            {
-                Id = dr.GetInt32("co_seq_genero"),
-                Nome = dr.GetString("no_genero")
+            lista.Add(new Genero 
+            { 
+                Id = leitor.GetInt32("co_seq_genero"), 
+                Nome = leitor.GetString("no_genero") 
             });
         }
+
         return lista;
     }
 }

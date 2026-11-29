@@ -1,9 +1,8 @@
 namespace RetroGames.WebApi.ApiModels;
 
-/// <summary>Uma página de resultados.</summary>
 public class PaginaResponseApiModel<T>
 {
-    public List<T> Itens { get; set; } = new();
+    public IEnumerable<T> Itens { get; set; } = new List<T>();
     public int Pagina { get; set; }
     public int TamanhoPagina { get; set; }
     public int TotalItens { get; set; }

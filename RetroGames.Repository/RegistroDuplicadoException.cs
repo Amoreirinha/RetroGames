@@ -1,5 +1,3 @@
-using System;
-
 namespace RetroGames.Repository;
 
 public class RegistroDuplicadoException : Exception

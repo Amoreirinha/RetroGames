@@ -1,10 +1,22 @@
-// Transforma uma falha de requisição em mensagem para o usuário.
+// src/api/erros.js
 export function obterMensagemErro(erro) {
-  // Sem resposta: a API está fora do ar ou a rede caiu.
-  if (!erro || !erro.response) {
-    return 'Não foi possível conectar ao servidor.'
+  if (!erro.response) {
+    return "Não foi possível conectar ao servidor.";
   }
+  
+  const envelope = erro.response.data;
+  if (envelope && envelope.errorMessage) {
+    return envelope.errorMessage;
+  }
+  
+  return "Ocorreu um erro inesperado.";
+}
 
-  // Com resposta: usa a mensagem do envelope (errorMessage).
-  return erro.response.data?.errorMessage ?? 'Ocorreu um erro inesperado. Tente novamente.'
+export function obterErrosDosCampos(erro) {
+  const envelope = erro.response?.data;
+  // Se for erro de validação (código 3), a API devolve os campos em 'data'
+  if (envelope && envelope.responseCode === 3 && envelope.data) {
+    return envelope.data;
+  }
+  return {};
 }

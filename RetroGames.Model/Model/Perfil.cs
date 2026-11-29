@@ -2,9 +2,9 @@ namespace RetroGames.Model.Model;
 
 public class Perfil
 {
-    // co_seq_perfil
+    // Coluna: co_perfil
     public int Id { get; set; }
 
-    // ds_perfil
+    // Coluna: ds_perfil
     public string Descricao { get; set; } = string.Empty;
 }

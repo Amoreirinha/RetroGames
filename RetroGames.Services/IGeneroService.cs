@@ -1,8 +1,10 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using RetroGames.Model.Model;
 
 namespace RetroGames.Services;
 
 public interface IGeneroService
 {
-    Task<List<Genero>> ListarAsync();
+    Task<IEnumerable<Genero>> ListarAsync();
 }

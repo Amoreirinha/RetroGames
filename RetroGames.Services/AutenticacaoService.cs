@@ -1,56 +1,78 @@
 using Microsoft.AspNetCore.Identity;
-using RetroGames.Model.Constantes;
 using RetroGames.Model.Model;
-using RetroGames.Repository;
+using RetroGames.Repository.Interfaces;
+using RetroGames.Model.Constantes;
+
 
 namespace RetroGames.Services;
 
 public class AutenticacaoService : IAutenticacaoService
 {
-    private readonly IRepositorySet _repositorio;
-    private readonly IPasswordHasher<Usuario> _hasher;
+    private readonly IRepositorySet _repository;
+    private readonly IPasswordHasher<Usuario> _passwordHasher;
 
-    public AutenticacaoService(IRepositorySet repositorio, IPasswordHasher<Usuario> hasher)
+    public AutenticacaoService(IRepositorySet repository, IPasswordHasher<Usuario> passwordHasher)
     {
-        _repositorio = repositorio;
-        _hasher = hasher;
+        _repository = repository;
+        _passwordHasher = passwordHasher;
     }
 
     public async Task<Usuario?> AutenticarAsync(string email, string senha)
     {
-        // E-mail inexistente, senha errada: o resultado é o mesmo (nulo), para não revelar qual falhou.
-        var usuario = await _repositorio.Usuario.BuscarPorEmailAsync(email.Trim());
-        if (usuario is null)
+        var usuario = await _repository.Usuario.BuscarPorEmailAsync(email);
+
+        if (usuario == null) 
             return null;
 
-        var resultado = _hasher.VerifyHashedPassword(usuario, usuario.SenhaHash, senha);
+        var resultado = _passwordHasher.VerifyHashedPassword(usuario, usuario.SenhaHash, senha);
+        
         if (resultado == PasswordVerificationResult.Failed)
             return null;
 
-        usuario.SenhaHash = string.Empty; // o hash não sai do Service
         return usuario;
     }
 
-    public async Task GarantirAdministradorInicialAsync(string? email, string? senha)
+    public async Task<Usuario> CadastrarClienteAsync(string nome, string email, string senha)
     {
-        if (await _repositorio.Usuario.ExisteAdministradorAsync())
-            return;
-
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(senha))
+        // 1. Verifica se o e-mail já existe
+        var usuarioExistente = await _repository.Usuario.BuscarPorEmailAsync(email);
+        if (usuarioExistente != null)
         {
-            throw new InvalidOperationException(
-                "Não há administrador cadastrado. Defina AdminInicial__Email e AdminInicial__Senha no arquivo .env (veja o .env.example).");
+            throw new BusinessRuleException(BusinessErrors.EMAIL_JA_CADASTRADO);
         }
 
-        var administrador = new Usuario
+        // 2. Cria o novo usuário com perfil 2 (Cliente)
+        var novoUsuario = new Usuario
+        {
+            Nome = nome,
+            Email = email,
+            IdPerfil = PerfilIds.Cliente // Usando a constante que já existe no seu projeto
+        };
+
+        // 3. Gera o hash da senha
+        novoUsuario.SenhaHash = _passwordHasher.HashPassword(novoUsuario, senha);
+
+        // 4. Salva no banco
+        novoUsuario.Id = await _repository.Usuario.InserirAsync(novoUsuario);
+
+        return novoUsuario;
+    }
+
+    public async Task GarantirAdministradorInicialAsync(string email, string senha)
+    {
+        if (await _repository.Usuario.ExisteAdministradorAsync())
+            return;
+
+        var admin = new Usuario
         {
             Nome = "Administrador",
-            Email = email.Trim(),
-            NomePerfil = Perfis.Administrador
+            Email = email,
+            IdPerfil = PerfilIds.Administrador
         };
-        // A senha nunca é guardada: só o hash gerado pelo PasswordHasher.
-        administrador.SenhaHash = _hasher.HashPassword(administrador, senha);
 
-        await _repositorio.Usuario.InserirAsync(administrador);
+        // A mágica da segurança acontece aqui: gera o hash!
+        admin.SenhaHash = _passwordHasher.HashPassword(admin, senha);
+
+        await _repository.Usuario.InserirAsync(admin);
     }
 }

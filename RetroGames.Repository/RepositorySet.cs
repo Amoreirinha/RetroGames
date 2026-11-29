@@ -1,14 +1,5 @@
+using RetroGames.Repository.Interfaces;
 namespace RetroGames.Repository;
-
-public interface IRepositorySet
-{
-    IPlataformaRepository Plataforma { get; }
-    IJogoRepository Jogo { get; }
-    IJogoGeneroRepository JogoGenero { get; }
-    IGeneroRepository Genero { get; }
-    ICondicaoJogoRepository CondicaoJogo { get; }
-    IUsuarioRepository Usuario { get; }
-}
 
 public class RepositorySet : IRepositorySet
 {
@@ -18,7 +9,11 @@ public class RepositorySet : IRepositorySet
     public IGeneroRepository Genero { get; }
     public ICondicaoJogoRepository CondicaoJogo { get; }
     public IUsuarioRepository Usuario { get; }
+    public IPedidoRepository Pedido { get; }
+    public IItemPedidoRepository ItemPedido { get; }
+    public ISituacaoPedidoRepository SituacaoPedido { get; }
 
+    // O construtor recebe a config e instancia todos os repositórios de uma vez
     public RepositorySet(RepositoryConfig config)
     {
         Plataforma = new PlataformaRepository(config);
@@ -27,5 +22,8 @@ public class RepositorySet : IRepositorySet
         Genero = new GeneroRepository(config);
         CondicaoJogo = new CondicaoJogoRepository(config);
         Usuario = new UsuarioRepository(config);
+        Pedido = new PedidoRepository(config);
+        ItemPedido = new ItemPedidoRepository(config);
+        SituacaoPedido = new SituacaoPedidoRepository(config);
     }
 }

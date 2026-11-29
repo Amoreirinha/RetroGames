@@ -1,6 +1,3 @@
-using System;
-using System.Data;
-using System.Threading.Tasks;
 using MySqlConnector;
 
 namespace RetroGames.Repository;
@@ -14,6 +11,7 @@ public abstract class RepositoryBase
         _config = config;
     }
 
+    // Abre uma nova conexão com o MySQL
     protected async Task<MySqlConnection> AbrirConexaoAsync()
     {
         var conexao = new MySqlConnection(_config.ConnectionString);
@@ -21,18 +19,19 @@ public abstract class RepositoryBase
         return conexao;
     }
 
-    protected MySqlCommand CriarComando(string sql, MySqlConnection conexao)
+    // Cria um comando com o texto SQL e a conexão
+    protected MySqlCommand CriarComando(MySqlConnection conexao, string sql)
     {
-        var comando = conexao.CreateCommand();
-        comando.CommandText = sql;
-        return comando;
+        return new MySqlCommand(sql, conexao);
     }
 
-    protected void AdicionarParametro(MySqlCommand comando, string nome, object? valor)
+    // Adiciona um parâmetro ao comando (evita SQL Injection)
+    protected void AdicionarParametro(MySqlCommand comando, string nome, object valor)
     {
-        comando.Parameters.AddWithValue(nome, valor ?? DBNull.Value);
+        comando.Parameters.AddWithValue(nome, valor);
     }
 
+    // Executa uma gravação (INSERT/UPDATE) e trata o erro 1062
     protected async Task<int> ExecutarGravacaoAsync(MySqlCommand comando)
     {
         try
@@ -41,7 +40,8 @@ public abstract class RepositoryBase
         }
         catch (MySqlException ex) when (ex.Number == 1062)
         {
-            throw new RegistroDuplicadoException("Registro duplicado encontrado no banco de dados.", ex);
+            // Erro 1062 = Duplicate entry for key
+            throw new RegistroDuplicadoException("Já existe um registro com este valor único.", ex);
         }
     }
 }

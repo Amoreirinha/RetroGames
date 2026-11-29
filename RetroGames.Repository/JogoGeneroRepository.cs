@@ -1,16 +1,8 @@
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using MySqlConnector;
 using RetroGames.Model.Model;
+using RetroGames.Repository.Interfaces;
 
 namespace RetroGames.Repository;
-
-public interface IJogoGeneroRepository
-{
-    Task<List<JogoGenero>> ListarTodosAsync();
-    Task<List<JogoGenero>> ListarPorJogosAsync(List<int> idsJogos);
-    Task InserirAsync(int idJogo, List<int> idsGeneros);
-    Task RemoverPorJogoAsync(int idJogo);
-}
 
 public class JogoGeneroRepository : RepositoryBase, IJogoGeneroRepository
 {
@@ -20,60 +12,92 @@ public class JogoGeneroRepository : RepositoryBase, IJogoGeneroRepository
     {
         var lista = new List<JogoGenero>();
         await using var conexao = await AbrirConexaoAsync();
-        await using var cmd = CriarComando("SELECT co_seq_jogo, co_seq_genero FROM tb_jogo_genero;", conexao);
-        await using var dr = await cmd.ExecuteReaderAsync();
+        await using var comando = CriarComando(conexao, "SELECT co_seq_jogo, co_seq_genero FROM tb_jogo_genero");
+        await using var leitor = await comando.ExecuteReaderAsync();
 
-        while (await dr.ReadAsync())
+        while (await leitor.ReadAsync())
         {
-            lista.Add(new JogoGenero
-            {
-                IdJogo = dr.GetInt32("co_seq_jogo"),
-                IdGenero = dr.GetInt32("co_seq_genero")
+            // Ajustado para IdJogo e IdGenero
+            lista.Add(new JogoGenero 
+            { 
+                IdJogo = leitor.GetInt32("co_seq_jogo"), 
+                IdGenero = leitor.GetInt32("co_seq_genero") 
             });
         }
+
         return lista;
     }
 
-    public async Task<List<JogoGenero>> ListarPorJogosAsync(List<int> idsJogos)
+    public Task<List<JogoGenero>> ListarPorJogosAsync(List<int> jogosIds)
+    {
+        return ListarPorColunaAsync("co_seq_jogo", jogosIds);
+    }
+
+    public Task<List<JogoGenero>> ListarPorGenerosAsync(List<int> generosIds)
+    {
+        return ListarPorColunaAsync("co_seq_genero", generosIds);
+    }
+
+    // coluna vem sempre de dentro desta classe (nunca do usuário); os ids entram como parâmetros
+    private async Task<List<JogoGenero>> ListarPorColunaAsync(string coluna, List<int> ids)
     {
         var lista = new List<JogoGenero>();
-        if (idsJogos == null || idsJogos.Count == 0) return lista;
+        if (ids == null || !ids.Any()) return lista;
+
+        var nomesParametros = ids.Select((_, i) => $"@id{i}");
+        var sql = $"SELECT co_seq_jogo, co_seq_genero FROM tb_jogo_genero WHERE {coluna} IN ({string.Join(", ", nomesParametros)})";
 
         await using var conexao = await AbrirConexaoAsync();
-        var inClause = string.Join(",", idsJogos);
-        await using var cmd = CriarComando($"SELECT co_seq_jogo, co_seq_genero FROM tb_jogo_genero WHERE co_seq_jogo IN ({inClause});", conexao);
-        await using var dr = await cmd.ExecuteReaderAsync();
+        await using var comando = CriarComando(conexao, sql);
+        for (int i = 0; i < ids.Count; i++)
+            AdicionarParametro(comando, $"@id{i}", ids[i]);
 
-        while (await dr.ReadAsync())
+        await using var leitor = await comando.ExecuteReaderAsync();
+        while (await leitor.ReadAsync())
         {
             lista.Add(new JogoGenero
             {
-                IdJogo = dr.GetInt32("co_seq_jogo"),
-                IdGenero = dr.GetInt32("co_seq_genero")
+                IdJogo = leitor.GetInt32("co_seq_jogo"),
+                IdGenero = leitor.GetInt32("co_seq_genero")
             });
         }
+
         return lista;
     }
 
-    public async Task InserirAsync(int idJogo, List<int> idsGeneros)
+    public async Task InserirAsync(int jogoId, List<int> generosIds)
     {
-        if (idsGeneros == null || idsGeneros.Count == 0) return;
+        if (generosIds == null || !generosIds.Any()) return;
 
-        await using var conexao = await AbrirConexaoAsync();
-        foreach (var idGenero in idsGeneros)
+        var valores = new List<string>();
+        
+        // 1. Monta o texto do SQL primeiro (forma mais segura)
+        for (int i = 0; i < generosIds.Count; i++)
         {
-            await using var cmd = CriarComando("INSERT INTO tb_jogo_genero (co_seq_jogo, co_seq_genero) VALUES (@idJogo, @idGenero);", conexao);
-            AdicionarParametro(cmd, "@idJogo", idJogo);
-            AdicionarParametro(cmd, "@idGenero", idGenero);
-            await ExecutarGravacaoAsync(cmd);
+            valores.Add($"(@jogoId, @gen{i})");
         }
+        var sql = $"INSERT INTO tb_jogo_genero (co_seq_jogo, co_seq_genero) VALUES {string.Join(", ", valores)}";
+
+        // 2. Cria o comando
+        await using var conexao = await AbrirConexaoAsync();
+        await using var comando = CriarComando(conexao, sql);
+
+        // 3. Adiciona os parâmetros
+        AdicionarParametro(comando, "@jogoId", jogoId);
+        for (int i = 0; i < generosIds.Count; i++)
+        {
+            AdicionarParametro(comando, $"@gen{i}", generosIds[i]);
+        }
+
+        // 4. Executa
+        await ExecutarGravacaoAsync(comando);
     }
 
-    public async Task RemoverPorJogoAsync(int idJogo)
+    public async Task RemoverPorJogoAsync(int jogoId)
     {
         await using var conexao = await AbrirConexaoAsync();
-        await using var cmd = CriarComando("DELETE FROM tb_jogo_genero WHERE co_seq_jogo = @idJogo;", conexao);
-        AdicionarParametro(cmd, "@idJogo", idJogo);
-        await cmd.ExecuteNonQueryAsync();
+        await using var comando = CriarComando(conexao, "DELETE FROM tb_jogo_genero WHERE co_seq_jogo = @jogoId");
+        AdicionarParametro(comando, "@jogoId", jogoId);
+        await ExecutarGravacaoAsync(comando);
     }
 }

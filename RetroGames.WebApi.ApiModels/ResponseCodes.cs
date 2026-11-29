@@ -1,12 +1,12 @@
 namespace RetroGames.WebApi.ApiModels;
 
-/// <summary>Códigos da própria API. Os erros de negócio usam os códigos do BusinessErrors (100 em diante).</summary>
 public static class ResponseCodes
 {
-    public const int SUCESSO = 0;
-    public const int ERRO = 1;
-    public const int DADOS_INVALIDOS = 3;
-    public const int NAO_AUTENTICADO = 4;
-    public const int ACESSO_NEGADO = 5;
-    public const int CREDENCIAIS_INVALIDAS = 6;
+    public static readonly (int Code, string DefaultMessage) SUCESSO = (0, "Sucesso.");
+    public static readonly (int Code, string DefaultMessage) ERRO = (1, "Ocorreu um erro inesperado.");
+    public static readonly (int Code, string DefaultMessage) MODEL_NULL = (2, "O modelo veio nulo.");
+    public static readonly (int Code, string DefaultMessage) MODEL_STATE_INVALIDO = (3, "Há um erro com o modelo enviado.");
+    public static readonly (int Code, string DefaultMessage) NAO_AUTENTICADO = (4, "Usuário não autenticado.");
+    public static readonly (int Code, string DefaultMessage) ACESSO_NEGADO = (5, "Acesso negado.");
+    public static readonly (int Code, string DefaultMessage) CREDENCIAIS_INVALIDAS = (6, "E-mail ou senha inválidos.");
 }

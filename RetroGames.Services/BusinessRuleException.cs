@@ -1,11 +1,14 @@
+using System;
+using System.Net;
+
 namespace RetroGames.Services;
 
-/// <summary>Lançada quando uma regra de negócio é violada. Guarda o erro do catálogo.</summary>
 public class BusinessRuleException : Exception
 {
-    public BusinessError Erro { get; }
+    public (int Code, string DefaultMessage, HttpStatusCode Status) Erro { get; }
 
-    public BusinessRuleException(BusinessError erro) : base(erro.Message)
+    public BusinessRuleException((int Code, string DefaultMessage, HttpStatusCode Status) erro) 
+        : base(erro.DefaultMessage)
     {
         Erro = erro;
     }

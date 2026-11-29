@@ -1,47 +1,39 @@
-// Anterior, números e Próxima. Não aparece quando há uma página só.
-const JANELA = 5
+// Mostra no máximo 5 números de página em volta da atual, para caber no celular
+function paginasVisiveis(pagina, totalPaginas) {
+  const inicio = Math.max(1, Math.min(pagina - 2, totalPaginas - 4));
+  const fim = Math.min(totalPaginas, inicio + 4);
+  return Array.from({ length: fim - inicio + 1 }, (_, i) => inicio + i);
+}
 
 export default function Paginacao({ pagina, totalPaginas, aoMudar }) {
-  if (totalPaginas <= 1) return null
+  if (totalPaginas <= 1) return null;
 
-  const inicio = Math.max(1, Math.min(pagina - Math.floor(JANELA / 2), totalPaginas - JANELA + 1))
-  const fim = Math.min(totalPaginas, inicio + JANELA - 1)
-  const numeros = []
-  for (let n = inicio; n <= fim; n++) numeros.push(n)
+  const paginas = paginasVisiveis(pagina, totalPaginas);
 
   return (
-    <nav aria-label="Paginação do catálogo" className="mt-4">
-      <ul className="pagination justify-content-center flex-wrap">
-        <li className={`page-item ${pagina <= 1 ? 'disabled' : ''}`}>
-          <button type="button" className="page-link" disabled={pagina <= 1} onClick={() => aoMudar(pagina - 1)}>
-            Anterior
+    <nav className="mt-4" aria-label="Paginação do catálogo">
+      <ul className="pagination justify-content-center">
+        <li className={`page-item ${pagina === 1 ? 'disabled' : ''}`}>
+          <button className="page-link" onClick={() => aoMudar(pagina - 1)} disabled={pagina === 1} aria-label="Página anterior">
+            ‹
           </button>
         </li>
 
-        {numeros.map((n) => (
-          <li key={n} className={`page-item ${n === pagina ? 'active' : ''}`}>
-            <button
-              type="button"
-              className="page-link"
-              aria-current={n === pagina ? 'page' : undefined}
-              onClick={() => aoMudar(n)}
-            >
-              {n}
+        {paginas.map((p) => (
+          <li key={p} className={`page-item ${p === pagina ? 'active' : ''}`}>
+            <button className="page-link" onClick={() => aoMudar(p)} aria-current={p === pagina ? 'page' : undefined}>
+              {p}
             </button>
           </li>
         ))}
 
-        <li className={`page-item ${pagina >= totalPaginas ? 'disabled' : ''}`}>
-          <button
-            type="button"
-            className="page-link"
-            disabled={pagina >= totalPaginas}
-            onClick={() => aoMudar(pagina + 1)}
-          >
-            Próxima
+        <li className={`page-item ${pagina === totalPaginas ? 'disabled' : ''}`}>
+          <button className="page-link" onClick={() => aoMudar(pagina + 1)} disabled={pagina === totalPaginas} aria-label="Próxima página">
+            ›
           </button>
         </li>
       </ul>
+      <p className="text-center small texto-suave mb-0">Página {pagina} de {totalPaginas}</p>
     </nav>
-  )
+  );
 }

@@ -5,6 +5,7 @@ namespace RetroGames.WebApi.Mappers;
 
 public static class PlataformaMapper
 {
+    // ... (mantenha o ParaResponse que já existe) ...
     public static ListarPlataformaResponseApiModel ParaResponse(this Plataforma plataforma)
     {
         return new ListarPlataformaResponseApiModel
@@ -12,21 +13,21 @@ public static class PlataformaMapper
             Id = plataforma.Id,
             Nome = plataforma.Nome,
             Fabricante = plataforma.Fabricante,
-            AnoLancamento = plataforma.AnoLancamento
+            AnoDeLancamento = plataforma.AnoDeLancamento
         };
     }
 
+    // --- Novos métodos da Aula 5 ---
     public static Plataforma ParaModel(this InserirPlataformaRequestApiModel request)
     {
         return new Plataforma
         {
             Nome = request.Nome,
             Fabricante = request.Fabricante,
-            AnoLancamento = request.AnoLancamento
+            AnoDeLancamento = request.AnoDeLancamento
         };
     }
 
-    // Na alteração, o id vem da rota.
     public static Plataforma ParaModel(this AlterarPlataformaRequestApiModel request, int id)
     {
         return new Plataforma
@@ -34,7 +35,7 @@ public static class PlataformaMapper
             Id = id,
             Nome = request.Nome,
             Fabricante = request.Fabricante,
-            AnoLancamento = request.AnoLancamento
+            AnoDeLancamento = request.AnoDeLancamento
         };
     }
 }

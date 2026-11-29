@@ -1,147 +1,171 @@
-import { useSearchParams } from 'react-router-dom'
-import { generoApi, jogoApi, plataformaApi } from '../../api/servicos.js'
-import CardJogo from '../../components/CardJogo.jsx'
-import { Carregando, EstadoVazio, MensagemErro } from '../../components/MensagensEstado.jsx'
-import Paginacao from '../../components/Paginacao.jsx'
-import { useCarregar } from '../../lib/useCarregar.js'
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { jogoApi, plataformaApi, generoApi } from '../../api/servicos';
+import { obterMensagemErro } from '../../api/erros';
+import CardJogo from '../../components/CardJogo';
+import Paginacao from '../../components/Paginacao';
+import Icone from '../../components/Icone';
+import { Carregando, MensagemErro, EstadoVazio } from '../../components/MensagensEstado';
 
-const TAMANHO_PAGINA = 12
+const TAMANHO_PAGINA = 12;
 
 export default function Catalogo() {
-  // Os filtros ficam na URL (?busca=mario&idPlataforma=2&pagina=2):
-  // o link é compartilhável e o botão Voltar do navegador funciona.
-  const [parametros, setParametros] = useSearchParams()
-  const busca = parametros.get('busca') ?? ''
-  const idPlataforma = parametros.get('idPlataforma') ?? ''
-  const idGenero = parametros.get('idGenero') ?? ''
-  const pagina = Math.max(parseInt(parametros.get('pagina') ?? '1', 10) || 1, 1)
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // As listas de apoio carregam uma vez; os jogos recarregam sempre que um filtro da URL muda.
-  const plataformas = useCarregar(() => plataformaApi.listar(), [])
-  const generos = useCarregar(() => generoApi.listar(), [])
-  const jogos = useCarregar(
-    () => jogoApi.listar({ busca, idPlataforma, idGenero, pagina, tamanhoPagina: TAMANHO_PAGINA }),
-    [busca, idPlataforma, idGenero, pagina],
-  )
+  // Os filtros ficam na URL: dá para voltar, recarregar e compartilhar a busca
+  const busca = searchParams.get('busca') || '';
+  const idPlataforma = searchParams.get('idPlataforma') || '';
+  const idGenero = searchParams.get('idGenero') || '';
+  const pagina = parseInt(searchParams.get('pagina')) || 1;
 
-  // Trocar um filtro volta à página 1.
-  function alterarFiltro(nome, valor) {
-    const novos = new URLSearchParams(parametros)
-    if (valor) novos.set(nome, valor)
-    else novos.delete(nome)
-    novos.delete('pagina')
-    setParametros(novos)
-  }
+  const [textoBusca, setTextoBusca] = useState(busca);
+  const [resultado, setResultado] = useState(null);
+  const [plataformas, setPlataformas] = useState([]);
+  const [generos, setGeneros] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState('');
+  const [tentativa, setTentativa] = useState(0);
 
-  function irParaPagina(numero) {
-    const novos = new URLSearchParams(parametros)
-    if (numero > 1) novos.set('pagina', String(numero))
-    else novos.delete('pagina')
-    setParametros(novos)
-  }
+  // Listas de apoio (plataformas e gêneros), uma vez só
+  useEffect(() => {
+    Promise.all([plataformaApi.listar(), generoApi.listar()])
+      .then(([dadosPlataformas, dadosGeneros]) => {
+        setPlataformas(dadosPlataformas);
+        setGeneros(dadosGeneros);
+      })
+      .catch(() => { /* os filtros ficam vazios; a lista de jogos mostra o erro, se houver */ });
+  }, []);
 
-  function aoBuscar(evento) {
-    evento.preventDefault()
-    const texto = String(new FormData(evento.currentTarget).get('busca') ?? '').trim()
-    alterarFiltro('busca', texto)
-  }
+  const atualizarFiltros = (alteracoes) => {
+    const novosParams = new URLSearchParams(searchParams);
+    Object.entries(alteracoes).forEach(([chave, valor]) => {
+      if (valor) novosParams.set(chave, valor);
+      else novosParams.delete(chave);
+    });
+    // Mudou um filtro: volta para a página 1
+    if (!('pagina' in alteracoes)) novosParams.set('pagina', '1');
+    setSearchParams(novosParams);
+  };
 
-  function limparFiltros() {
-    setParametros(new URLSearchParams())
-  }
+  // Se a busca da URL mudar por fora (botão voltar do navegador), o campo acompanha
+  useEffect(() => {
+    setTextoBusca(busca);
+  }, [busca]);
 
-  const temFiltro = busca !== '' || idPlataforma !== '' || idGenero !== ''
+  // Busca por nome com espera de 400 ms: não chama a API a cada letra digitada
+  useEffect(() => {
+    if (textoBusca === busca) return undefined;
+    const temporizador = setTimeout(() => atualizarFiltros({ busca: textoBusca.trim() }), 400);
+    return () => clearTimeout(temporizador);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [textoBusca]);
+
+  // Carrega os jogos sempre que um filtro ou a página mudar
+  useEffect(() => {
+    setCarregando(true);
+    setErro('');
+
+    jogoApi.listar({ busca, idPlataforma, idGenero, pagina, tamanhoPagina: TAMANHO_PAGINA })
+      .then(setResultado)
+      .catch((falha) => setErro(obterMensagemErro(falha)))
+      .finally(() => setCarregando(false));
+  }, [busca, idPlataforma, idGenero, pagina, tentativa]);
+
+  const temFiltro = Boolean(busca || idPlataforma || idGenero);
+
+  const limparFiltros = () => {
+    setTextoBusca('');
+    setSearchParams(new URLSearchParams());
+  };
 
   return (
-    <>
-      <h1 className="h3 mb-3">Catálogo</h1>
+    <div className="container">
+      <section className="hero-retro">
+        <h1>Os clássicos estão de volta.</h1>
+        <p>Cartuchos, discos e consoles que marcaram gerações, revisados e prontos para a próxima partida.</p>
+        <svg className="hero-pixels" viewBox="0 0 16 12" shapeRendering="crispEdges" aria-hidden="true">
+          <path fill="#ff3d8b" d="M2 2h12v1h1v7h-1v1H9v-1H7v1H2v-1H1V3h1z" />
+          <path fill="#0f0b1e" d="M3 5h1V4h1v1h1v1H5v1H4V6H3zM11 5h1v1h-1zM13 6h1v1h-1zM7 8h2v1H7z" />
+          <path fill="#29e0ff" d="M11 5h1v1h-1z" />
+          <path fill="#ffd23f" d="M13 6h1v1h-1z" />
+        </svg>
+      </section>
 
-      <div className="row g-2 mb-4 align-items-end">
-        {/* key={busca}: se a URL mudar (botão Voltar), o campo é recriado com o valor da URL. */}
-        <form key={busca} className="col-12 col-md-5" onSubmit={aoBuscar} role="search">
-          <label htmlFor="busca" className="form-label small mb-1">
-            Buscar por nome
-          </label>
-          <div className="input-group">
-            <input id="busca" name="busca" type="search" className="form-control" defaultValue={busca} placeholder="Ex.: zelda" />
-            <button type="submit" className="btn btn-primary">
-              Buscar
-            </button>
+      <form className="painel mb-4" role="search" onSubmit={(e) => { e.preventDefault(); atualizarFiltros({ busca: textoBusca.trim() }); }}>
+        <div className="row g-2 align-items-end">
+          <div className="col-12 col-md-5">
+            <label htmlFor="filtro-busca" className="form-label small">Buscar</label>
+            <div className="position-relative">
+              <input
+                id="filtro-busca"
+                type="search"
+                className="form-control ps-5"
+                placeholder="Nome do jogo..."
+                value={textoBusca}
+                onChange={(e) => setTextoBusca(e.target.value)}
+              />
+              <span className="position-absolute top-50 translate-middle-y texto-suave" style={{ left: '0.9rem' }}>
+                <Icone nome="busca" />
+              </span>
+            </div>
           </div>
-        </form>
-
-        <div className="col-6 col-md-3">
-          <label htmlFor="plataforma" className="form-label small mb-1">
-            Plataforma
-          </label>
-          <select
-            id="plataforma"
-            className="form-select"
-            value={idPlataforma}
-            onChange={(e) => alterarFiltro('idPlataforma', e.target.value)}
-          >
-            <option value="">Todas</option>
-            {(plataformas.dados ?? []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="col-6 col-md-3">
-          <label htmlFor="genero" className="form-label small mb-1">
-            Gênero
-          </label>
-          <select
-            id="genero"
-            className="form-select"
-            value={idGenero}
-            onChange={(e) => alterarFiltro('idGenero', e.target.value)}
-          >
-            <option value="">Todos</option>
-            {(generos.dados ?? []).map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.nome}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="col-12 col-md-1">
-          {temFiltro && (
-            <button type="button" className="btn btn-outline-secondary w-100" onClick={limparFiltros}>
+          <div className="col-6 col-md-3">
+            <label htmlFor="filtro-plataforma" className="form-label small">Plataforma</label>
+            <select id="filtro-plataforma" className="form-select" value={idPlataforma} onChange={(e) => atualizarFiltros({ idPlataforma: e.target.value })}>
+              <option value="">Todas</option>
+              {plataformas.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+            </select>
+          </div>
+          <div className="col-6 col-md-3">
+            <label htmlFor="filtro-genero" className="form-label small">Gênero</label>
+            <select id="filtro-genero" className="form-select" value={idGenero} onChange={(e) => atualizarFiltros({ idGenero: e.target.value })}>
+              <option value="">Todos</option>
+              {generos.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
+            </select>
+          </div>
+          <div className="col-12 col-md-1 d-grid">
+            <button type="button" className="btn btn-outline-secondary" onClick={limparFiltros} disabled={!temFiltro} title="Limpar filtros">
               Limpar
             </button>
-          )}
-        </div>
-      </div>
-
-      {jogos.carregando && <Carregando mensagem="Carregando jogos..." />}
-
-      {!jogos.carregando && jogos.erro && (
-        <MensagemErro mensagem={jogos.erro} aoTentarNovamente={jogos.recarregar} />
-      )}
-
-      {!jogos.carregando && !jogos.erro && jogos.dados.itens.length === 0 && (
-        <EstadoVazio mensagem="Nenhum jogo encontrado com esses filtros." />
-      )}
-
-      {!jogos.carregando && !jogos.erro && jogos.dados.itens.length > 0 && (
-        <>
-          <p className="text-muted small">
-            {jogos.dados.totalItens} {jogos.dados.totalItens === 1 ? 'jogo encontrado' : 'jogos encontrados'}
-          </p>
-          <div className="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
-            {jogos.dados.itens.map((jogo) => (
-              <div className="col" key={jogo.id}>
-                <CardJogo jogo={jogo} />
-              </div>
-            ))}
           </div>
-          <Paginacao pagina={jogos.dados.pagina} totalPaginas={jogos.dados.totalPaginas} aoMudar={irParaPagina} />
-        </>
+        </div>
+      </form>
+
+      {carregando && <Carregando mensagem="Carregando jogos..." />}
+      {erro && <MensagemErro mensagem={erro} onTentarNovamente={() => setTentativa((t) => t + 1)} />}
+
+      {!carregando && !erro && resultado && (
+        resultado.itens.length === 0 ? (
+          <EstadoVazio
+            titulo="Nenhum jogo encontrado"
+            mensagem={temFiltro ? 'Tente outro nome ou remova algum filtro.' : 'O catálogo ainda está vazio.'}
+            icone="busca"
+            acao={temFiltro ? { texto: 'Limpar filtros', aoClicar: limparFiltros } : undefined}
+          />
+        ) : (
+          <>
+            <p className="small texto-suave mb-3" aria-live="polite">
+              {resultado.totalItens} {resultado.totalItens === 1 ? 'jogo encontrado' : 'jogos encontrados'}
+            </p>
+            <div className="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3 g-md-4">
+              {resultado.itens.map((jogo) => (
+                <div className="col" key={jogo.id}>
+                  <CardJogo jogo={jogo} />
+                </div>
+              ))}
+            </div>
+
+            <Paginacao
+              pagina={resultado.pagina}
+              totalPaginas={resultado.totalPaginas}
+              aoMudar={(novaPagina) => {
+                atualizarFiltros({ pagina: String(novaPagina) });
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          </>
+        )
       )}
-    </>
-  )
+    </div>
+  );
 }

@@ -1,25 +1,31 @@
 using System.Security.Claims;
-using RetroGames.Model.Constantes;
 using RetroGames.Services;
-using RetroGames.WebApi.Extensions;
+using RetroGames.Model.Constantes;
 
 namespace RetroGames.WebApi.Services;
 
-/// <summary>Lê o usuário logado do cookie da requisição atual.</summary>
 public class UsuarioAtualService : IUsuarioAtualService
 {
-    private readonly IHttpContextAccessor _acessor;
+    private readonly IHttpContextAccessor _httpContextAccessor;
 
-    public UsuarioAtualService(IHttpContextAccessor acessor)
+    public UsuarioAtualService(IHttpContextAccessor httpContextAccessor)
     {
-        _acessor = acessor;
+        _httpContextAccessor = httpContextAccessor;
     }
 
-    private ClaimsPrincipal? Usuario => _acessor.HttpContext?.User;
+    public bool EstaAutenticado()
+    {
+        return _httpContextAccessor.HttpContext?.User.Identity?.IsAuthenticated ?? false;
+    }
 
-    public bool EstaLogado => Usuario?.Identity?.IsAuthenticated == true;
+    public int ObterId()
+    {
+        var idClaim = _httpContextAccessor.HttpContext?.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return int.TryParse(idClaim, out var id) ? id : 0;
+    }
 
-    public int? Id => EstaLogado ? Usuario!.ObterIdUsuario() : null;
-
-    public bool EhAdministrador => EstaLogado && Usuario!.IsInRole(Perfis.Administrador);
+    public bool EhAdministrador()
+    {
+        return _httpContextAccessor.HttpContext?.User.IsInRole(Perfis.Administrador) ?? false;
+    }
 }

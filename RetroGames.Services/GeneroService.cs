@@ -1,19 +1,21 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using RetroGames.Model.Model;
-using RetroGames.Repository;
+using RetroGames.Repository.Interfaces;
 
 namespace RetroGames.Services;
 
 public class GeneroService : IGeneroService
 {
-    private readonly IRepositorySet _repositorio;
+    private readonly IRepositorySet _repository;
 
-    public GeneroService(IRepositorySet repositorio)
+    public GeneroService(IRepositorySet repository)
     {
-        _repositorio = repositorio;
+        _repository = repository;
     }
 
-    public Task<List<Genero>> ListarAsync()
+    public async Task<IEnumerable<Genero>> ListarAsync()
     {
-        return _repositorio.Genero.ListarAsync();
+        return await _repository.Genero.ListarAsync(); // Corrigido aqui
     }
 }

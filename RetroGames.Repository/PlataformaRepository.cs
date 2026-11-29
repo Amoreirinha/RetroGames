@@ -1,19 +1,8 @@
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using MySqlConnector;
+using RetroGames.Repository.Interfaces;
 using RetroGames.Model.Model;
 
 namespace RetroGames.Repository;
-
-public interface IPlataformaRepository
-{
-    Task<List<Plataforma>> ListarAsync();
-    Task<Plataforma?> BuscarPorIdAsync(int id);
-    Task<bool> ExisteComNomeAsync(string nome, int? idIgnorar = null);
-    Task<bool> PossuiJogosAsync(int id);
-    Task<int> InserirAsync(Plataforma plataforma);
-    Task AlterarAsync(Plataforma plataforma);
-    Task ExcluirAsync(int id);
-}
 
 public class PlataformaRepository : RepositoryBase, IPlataformaRepository
 {
@@ -23,94 +12,105 @@ public class PlataformaRepository : RepositoryBase, IPlataformaRepository
     {
         var lista = new List<Plataforma>();
         await using var conexao = await AbrirConexaoAsync();
-        await using var cmd = CriarComando("SELECT co_seq_plataforma, no_plataforma, no_fabricante, nu_ano_lancamento FROM tb_plataforma ORDER BY no_plataforma;", conexao);
-        await using var dr = await cmd.ExecuteReaderAsync();
+        await using var comando = CriarComando(conexao,
+            "SELECT co_seq_plataforma, no_plataforma, ds_fabricante, nu_ano_lancamento " +
+            "FROM tb_plataforma ORDER BY no_plataforma");
+        await using var leitor = await comando.ExecuteReaderAsync();
 
-        while (await dr.ReadAsync())
-        {
-            lista.Add(new Plataforma
-            {
-                Id = dr.GetInt32("co_seq_plataforma"),
-                Nome = dr.GetString("no_plataforma"),
-                Fabricante = dr.GetString("no_fabricante"),
-                AnoLancamento = dr.IsDBNull(dr.GetOrdinal("nu_ano_lancamento")) ? null : dr.GetInt32("nu_ano_lancamento")
-            });
-        }
+        while (await leitor.ReadAsync())
+            lista.Add(Mapear(leitor));
+
         return lista;
     }
 
     public async Task<Plataforma?> BuscarPorIdAsync(int id)
     {
         await using var conexao = await AbrirConexaoAsync();
-        await using var cmd = CriarComando("SELECT co_seq_plataforma, no_plataforma, no_fabricante, nu_ano_lancamento FROM tb_plataforma WHERE co_seq_plataforma = @id;", conexao);
-        AdicionarParametro(cmd, "@id", id);
-        await using var dr = await cmd.ExecuteReaderAsync();
+        await using var comando = CriarComando(conexao,
+            "SELECT co_seq_plataforma, no_plataforma, ds_fabricante, nu_ano_lancamento " +
+            "FROM tb_plataforma WHERE co_seq_plataforma = @id");
+        AdicionarParametro(comando, "@id", id);
+        await using var leitor = await comando.ExecuteReaderAsync();
 
-        if (await dr.ReadAsync())
-        {
-            return new Plataforma
-            {
-                Id = dr.GetInt32("co_seq_plataforma"),
-                Nome = dr.GetString("no_plataforma"),
-                Fabricante = dr.GetString("no_fabricante"),
-                AnoLancamento = dr.IsDBNull(dr.GetOrdinal("nu_ano_lancamento")) ? null : dr.GetInt32("nu_ano_lancamento")
-            };
-        }
-        return null;
+        return await leitor.ReadAsync() ? Mapear(leitor) : null;
     }
 
-    public async Task<bool> ExisteComNomeAsync(string nome, int? idIgnorar = null)
+    public async Task<bool> ExisteComNomeAsync(string nome, int? ignorarId = null)
     {
         await using var conexao = await AbrirConexaoAsync();
         var sql = "SELECT COUNT(*) FROM tb_plataforma WHERE no_plataforma = @nome";
-        if (idIgnorar.HasValue) sql += " AND co_seq_plataforma <> @idIgnorar";
+        if (ignorarId.HasValue) sql += " AND co_seq_plataforma <> @id";
 
-        await using var cmd = CriarComando(sql, conexao);
-        AdicionarParametro(cmd, "@nome", nome);
-        if (idIgnorar.HasValue) AdicionarParametro(cmd, "@idIgnorar", idIgnorar.Value);
+        await using var comando = CriarComando(conexao, sql);
+        AdicionarParametro(comando, "@nome", nome);
+        if (ignorarId.HasValue) AdicionarParametro(comando, "@id", ignorarId.Value);
 
-        var count = System.Convert.ToInt32(await cmd.ExecuteScalarAsync());
-        return count > 0;
+        var total = Convert.ToInt32(await comando.ExecuteScalarAsync());
+        return total > 0;
     }
 
     public async Task<bool> PossuiJogosAsync(int id)
     {
         await using var conexao = await AbrirConexaoAsync();
-        await using var cmd = CriarComando("SELECT COUNT(*) FROM tb_jogo WHERE co_plataforma = @id;", conexao);
-        AdicionarParametro(cmd, "@id", id);
-        var count = System.Convert.ToInt32(await cmd.ExecuteScalarAsync());
-        return count > 0;
+        // ATENÇÃO AQUI: A coluna na tb_jogo chama-se co_plataforma (verificado no seu script)
+        await using var comando = CriarComando(conexao,
+            "SELECT COUNT(*) FROM tb_jogo WHERE co_plataforma = @id");
+        AdicionarParametro(comando, "@id", id);
+
+        var total = Convert.ToInt32(await comando.ExecuteScalarAsync());
+        return total > 0;
     }
 
     public async Task<int> InserirAsync(Plataforma plataforma)
     {
         await using var conexao = await AbrirConexaoAsync();
-        await using var cmd = CriarComando("INSERT INTO tb_plataforma (no_plataforma, no_fabricante, nu_ano_lancamento) VALUES (@nome, @fabricante, @ano); SELECT LAST_INSERT_ID();", conexao);
-        AdicionarParametro(cmd, "@nome", plataforma.Nome);
-        AdicionarParametro(cmd, "@fabricante", plataforma.Fabricante);
-        AdicionarParametro(cmd, "@ano", plataforma.AnoLancamento);
+        await using var comando = CriarComando(conexao,
+            "INSERT INTO tb_plataforma (no_plataforma, ds_fabricante, nu_ano_lancamento) " +
+            "VALUES (@nome, @fabricante, @ano)");
+        
+        AdicionarParametro(comando, "@nome", plataforma.Nome);
+        AdicionarParametro(comando, "@fabricante", plataforma.Fabricante);
+        AdicionarParametro(comando, "@ano", plataforma.AnoDeLancamento);
 
-        await ExecutarGravacaoAsync(cmd);
-        return System.Convert.ToInt32(cmd.LastInsertedId);
+        // Certifique-se de que este método ExecutarGravacaoAsync foi o nome que você deu na Etapa 1
+        await ExecutarGravacaoAsync(comando); 
+        
+        // Retorna o ID gerado pelo banco de dados
+        return (int)comando.LastInsertedId;
     }
 
     public async Task AlterarAsync(Plataforma plataforma)
     {
         await using var conexao = await AbrirConexaoAsync();
-        await using var cmd = CriarComando("UPDATE tb_plataforma SET no_plataforma = @nome, no_fabricante = @fabricante, nu_ano_lancamento = @ano WHERE co_seq_plataforma = @id;", conexao);
-        AdicionarParametro(cmd, "@id", plataforma.Id);
-        AdicionarParametro(cmd, "@nome", plataforma.Nome);
-        AdicionarParametro(cmd, "@fabricante", plataforma.Fabricante);
-        AdicionarParametro(cmd, "@ano", plataforma.AnoLancamento);
+        await using var comando = CriarComando(conexao,
+            "UPDATE tb_plataforma SET no_plataforma = @nome, ds_fabricante = @fabricante, " +
+            "nu_ano_lancamento = @ano WHERE co_seq_plataforma = @id");
+        
+        AdicionarParametro(comando, "@nome", plataforma.Nome);
+        AdicionarParametro(comando, "@fabricante", plataforma.Fabricante);
+        AdicionarParametro(comando, "@ano", plataforma.AnoDeLancamento);
+        AdicionarParametro(comando, "@id", plataforma.Id);
 
-        await ExecutarGravacaoAsync(cmd);
+        await ExecutarGravacaoAsync(comando);
     }
 
     public async Task ExcluirAsync(int id)
     {
         await using var conexao = await AbrirConexaoAsync();
-        await using var cmd = CriarComando("DELETE FROM tb_plataforma WHERE co_seq_plataforma = @id;", conexao);
-        AdicionarParametro(cmd, "@id", id);
-        await cmd.ExecuteNonQueryAsync();
+        await using var comando = CriarComando(conexao,
+            "DELETE FROM tb_plataforma WHERE co_seq_plataforma = @id");
+        
+        AdicionarParametro(comando, "@id", id);
+
+        await ExecutarGravacaoAsync(comando);
     }
+
+    // Método auxiliar para não repetir código de conversão
+    private static Plataforma Mapear(MySqlDataReader leitor) => new()
+    {
+        Id = leitor.GetInt32("co_seq_plataforma"),
+        Nome = leitor.GetString("no_plataforma"),
+        Fabricante = leitor.GetString("ds_fabricante"), // Coluna correta do seu banco
+        AnoDeLancamento = leitor.GetInt32("nu_ano_lancamento")
+    };
 }
